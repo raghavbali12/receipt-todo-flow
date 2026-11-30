@@ -5,10 +5,11 @@ import textwrap
 import threading
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from escpos.printer import Usb
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 VENDOR_ID = int(os.getenv("PRINTER_VENDOR_ID", "0x0525"), 16)
 PRODUCT_ID = int(os.getenv("PRINTER_PRODUCT_ID", "0xA4A7"), 16)
@@ -27,6 +28,12 @@ class Ticket(BaseModel):
     title: str = Field(..., min_length=1, max_length=100)
     details: str | None = Field(default=None, max_length=600)
     ticket: str | None = Field(default=None, max_length=16, description="Override the auto number, e.g. RB-99")
+    priority: Literal["low", "medium", "high"]
+
+    @field_validator("priority", mode="before")
+    @classmethod
+    def _lowercase_priority(cls, v):
+        return v.lower() if isinstance(v, str) else v
 
 
 def _peek_next() -> int:
@@ -65,6 +72,8 @@ def _render(p: Usb, t: Ticket, number: str, when: datetime) -> None:
     # Ticket number
     p.set(align="center", bold=True, double_height=True, double_width=True)
     p.text(f"#{number}\n")
+    p.set(align="center", bold=True, normal_textsize=True)
+    p.text(f"PRIORITY: {t.priority.upper()}\n")
     p.set(align="left", bold=False, normal_textsize=True)
     p.text(thin + "\n")
 
