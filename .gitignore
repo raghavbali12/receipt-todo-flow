@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Runtime state
+ticket_counter.json
+ticket_counter.tmp
+*.log
+
+# Secrets
+.env
+.env.*
+
+# Editor / OS
+.DS_Store
+.vscode/
+.claude/settings.local.json

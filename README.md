@@ -1,0 +1,98 @@
+# Receipt To-Do Flow
+
+A small local web service that prints to-do items as paper tickets on a DFR0503 USB thermal printer. Send a task over HTTP and get one ticket.
+
+Each ticket shows a masthead, a ticket number (such as `#RB-12`), the title, optional details, and the date and time it was printed.
+
+## Requirements
+
+- macOS (the run script and launch agent assume it)
+- Python 3.10 or newer
+- [Homebrew](https://brew.sh) and `libusb`
+- A DFR0503 thermal printer connected over USB
+
+## Setup
+
+```bash
+brew install libusb
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+## Run
+
+```bash
+./run.sh
+```
+
+The service listens on `127.0.0.1:8787`. Set `HOST` or `PORT` to change this.
+
+## API
+
+### `POST /print`
+
+| Field | Required | Limit | Description |
+|---|---|---|---|
+| `title` | yes | 1–100 characters | The task |
+| `details` | no | 600 characters | Extra notes; line breaks are kept |
+| `ticket` | no | 16 characters | Use this number instead of the automatic one |
+
+```bash
+curl -X POST http://127.0.0.1:8787/print \
+  -H 'Content-Type: application/json' \
+  -d '{"title": "Buy milk", "details": "2% if they have it"}'
+```
+
+Response:
+
+```json
+{"printed": true, "ticket": "RB-1"}
+```
+
+A printer error returns HTTP 503. The automatic number advances only after a successful print without a `ticket` override.
+
+### `GET /health`
+
+Returns the service status and the next ticket number. It does not check the printer.
+
+```json
+{"status": "ok", "next_ticket": "RB-2"}
+```
+
+## Configuration
+
+Set these environment variables to override the defaults.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PRINTER_VENDOR_ID` | `0x0525` | USB vendor ID |
+| `PRINTER_PRODUCT_ID` | `0xA4A7` | USB product ID |
+| `PRINTER_IN_EP` | `0x81` | USB IN endpoint |
+| `PRINTER_OUT_EP` | `0x02` | USB OUT endpoint |
+| `TICKET_PREFIX` | `RB` | Prefix for ticket numbers |
+| `TICKET_MASTHEAD` | `TO-DO TICKET` | Heading, cut off after 16 characters |
+| `TICKET_COUNTER_FILE` | `ticket_counter.json` in the project folder | Where the last ticket number is stored |
+
+## Start at login
+
+[`local.receipt-todo-flow.plist`](local.receipt-todo-flow.plist) is a launchd agent that starts the service at login and restarts it if it exits.
+
+The agent expects the project at `$HOME/Projects/receipt-todo-flow`. If yours is elsewhere, edit the path under `ProgramArguments`. Then, from the project folder:
+
+```bash
+cp local.receipt-todo-flow.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.receipt-todo-flow.plist
+```
+
+To stop and remove it:
+
+```bash
+launchctl bootout gui/$(id -u)/local.receipt-todo-flow
+rm ~/Library/LaunchAgents/local.receipt-todo-flow.plist
+```
+
+Logs are written to `/tmp/receipt-todo-flow.log`.
+
+## Security
+
+The API has no authentication. It is only reachable from your own machine by default. If you set `HOST=0.0.0.0`, anyone on your network can print to it.
