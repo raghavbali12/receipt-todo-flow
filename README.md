@@ -60,6 +60,12 @@ Returns the service status and the next ticket number. It does not check the pri
 {"status": "ok", "next_ticket": "RB-2"}
 ```
 
+## Voice agent prompt
+
+[`prompts/voice-to-ticket.txt`](prompts/voice-to-ticket.txt) is the system prompt for the AI agent that turns dictated voice notes into tickets. The agent runs outside this service, which does not read the file. After editing it, copy the new text into your voice workflow.
+
+The prompt limits `details` to 600 characters, the same as `POST /print`. If your workflow's JSON schema sets its own limit, make it match.
+
 ## Configuration
 
 Set these environment variables to override the defaults.
