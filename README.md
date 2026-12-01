@@ -52,6 +52,24 @@ Response:
 
 A printer error returns HTTP 503. The automatic number advances only after a successful print without a `ticket` override.
 
+Each successful print is added to a log file, one JSON record per line. If the log can't be written, the ticket still prints and the error goes to the service log.
+
+### `GET /tickets/{number}`
+
+Looks up a printed ticket, for example `RB-12`. The prefix is optional, so `12` works too. It returns a list, newest first, because a number reused through the `ticket` override has one entry per print. An unknown number returns HTTP 404.
+
+```bash
+curl http://127.0.0.1:8787/tickets/12
+```
+
+```json
+[{"ticket": "RB-12", "printed_at": "2026-12-01T09:30:12", "title": "Buy milk", "details": "2% if they have it", "priority": "high"}]
+```
+
+### `GET /tickets`
+
+Returns the most recently printed tickets, newest first. Use `?limit=` to set how many, from 1 to 500. The default is 20.
+
 ### `GET /health`
 
 Returns the service status and the next ticket number. It does not check the printer.
@@ -95,6 +113,7 @@ Set these environment variables to override the defaults.
 | `TICKET_PREFIX` | `RB` | Prefix for ticket numbers |
 | `TICKET_MASTHEAD` | `TO-DO TICKET` | Heading, cut off after 16 characters |
 | `TICKET_COUNTER_FILE` | `ticket_counter.json` in the project folder | Where the last ticket number is stored |
+| `TICKET_LOG_FILE` | `ticket_log.jsonl` in the project folder | Where printed tickets are recorded |
 
 ## Start at login
 

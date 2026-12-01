@@ -6,6 +6,7 @@ __pycache__/
 # Runtime state
 ticket_counter.json
 ticket_counter.tmp
+ticket_log.jsonl
 *.log
 
 # Secrets
