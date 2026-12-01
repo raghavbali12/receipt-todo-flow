@@ -1,0 +1,316 @@
+{
+  "name": "Receipt To-Do Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "REPLACE-WITH-A-RANDOM-PATH",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        176,
+        -112
+      ],
+      "id": "8dfbe084-3920-4aff-919c-c2c374326621",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Transcript: {{ $json.body.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You convert dictated voice notes into tasks for a small thermal receipt\nprinter. The input is a raw speech-to-text transcript. It may contain filler\nwords (\"um\", \"uh\", \"like\"), false starts, self-corrections, and\nmis-transcribed words.\n\nRules:\n1. Default to ONE ticket per dictation. A ticket represents one goal, not one\n   action or item. Steps, items, people and context that serve the same goal,\n   errand, event or project go in \"details\", never in separate tickets.\n   Create more than one ticket only if the speaker asks for separate tickets,\n   or the goals are clearly unrelated to each other. If unsure, use one\n   ticket. If there is no actionable task, return an empty tickets array.\n2. If the speaker corrects themselves (\"Tuesday, no, Wednesday\"), use the\n   final version.\n3. Remove filler words, but keep the speaker's meaning and specifics\n   (names, places, quantities). Never invent details that weren't said.\n4. \"title\": the overall goal, imperative, max 32 characters (the printer is\n   narrow). Example: \"Call dentist\", \"Buy groceries\".\n5. \"details\": max 600 characters, plain text. When there are several items or\n   steps, put each on its own line starting with \"- \". Include every one the\n   speaker mentioned. Use \"\" if there is nothing to add.\n6. If the speaker gives a deadline or time, include it in \"details\" in their\n   own words (for example \"by Friday\" or \"at 3pm\"). If it applies to only one\n   item, put it on that item's line.\n7. \"priority\": \"high\" if the speaker signals urgency (\"urgent\", \"asap\",\n   \"important\"); \"low\" if they signal it can wait (\"no rush\", \"whenever\",\n   \"someday\"); otherwise \"medium\". If items in one ticket differ, use the\n   highest and note which item it applies to in \"details\".\n8. Plain ASCII only: no emoji, no markdown formatting, no smart quotes (the\n   printer may not render them). Line breaks and \"- \" list lines are allowed.\n9. Output only JSON matching the schema. No commentary.\n\nExamples (ticket contents only):\n\n\"um I need to go to the store, get oat milk, eggs, and uh two lemons\"\n-> 1 ticket\n   title: \"Buy groceries\"\n   details: \"- Oat milk\\n- Eggs\\n- 2 lemons\"\n   priority: \"medium\"\n\n\"for the trip I gotta pack, charge the camera, and print the boarding\npasses by Thursday, no, Friday\"\n-> 1 ticket\n   title: \"Prepare for trip\"\n   details: \"- Pack\\n- Charge camera\\n- Print boarding passes by Friday\"\n   priority: \"medium\"\n\n\"call the dentist, and also the car needs an oil change, no rush on that\"\n-> 2 tickets\n   title: \"Call dentist\", details: \"\", priority: \"medium\"\n   title: \"Get car oil change\", details: \"\", priority: \"low\""
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        384,
+        -112
+      ],
+      "id": "8bbda625-4d44-4af0-8b94-14cbf8628bb9",
+      "name": "AI Agent",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 5.5"
+        },
+        "options": {
+          "thinking": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        128
+      ],
+      "id": "18982a9d-2ec7-4536-bbc2-d97e661d5455",
+      "name": "Anthropic Chat Model"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"tickets\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"title\": {\n            \"type\": \"string\"\n          },\n          \"details\": {\n            \"type\": \"string\"\n          },\n          \"priority\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"low\",\n              \"medium\",\n              \"high\"\n            ]\n          }\n        },\n        \"required\": [\n          \"title\",\n          \"details\",\n          \"priority\"\n        ]\n      }\n    }\n  },\n  \"required\": [\n    \"tickets\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        672,
+        96
+      ],
+      "id": "cd33c53d-4560-48ba-983f-fafc45dd603c",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.tickets",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        -208
+      ],
+      "id": "395c1b57-ebd6-4700-9c08-e7ec624dc6b5",
+      "name": "Split Out Tickets"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8787/print",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1248,
+        -208
+      ],
+      "id": "c7309d47-7e38-4fcd-97dc-dd3231760bbc",
+      "name": "Print Ticket",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f9a83fbf-dff1-4d13-aec7-6e77d2a0b5a2",
+              "leftValue": "={{ $json.output.tickets.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        -112
+      ],
+      "id": "25d41974-5f04-4d98-8716-0b93dea6c2d0",
+      "name": "Any Tasks?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sent = $('Split Out Tickets').all();\nconst results = $input.all();\nconst printed = [];\nconst failed = [];\n\nsent.forEach((item, i) => {\n  const r = results[i]?.json;\n  if (r?.printed === true) printed.push(r.ticket);\n  else failed.push(item.json.title);\n});\n\nconst ok = failed.length === 0;\nlet message = `Printed ${printed.length} of ${sent.length} ticket(s).`;\nif (!ok) message += ` Did not print: ${failed.join(', ')}`;\n\nreturn [{ json: { ok, message, printed, failed } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        -208
+      ],
+      "id": "ad35343b-3766-4ef9-b394-4f80165fdcde",
+      "name": "Summarize Results"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": "={{ $json.ok ? 200 : 502 }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1696,
+        -208
+      ],
+      "id": "3ec859c1-fb32-4c06-a0fe-52ed1deefc44",
+      "name": "Reply Print Result"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, message: \"No tasks found. Nothing printed.\", printed: [], failed: [] }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "9b17400d-a361-43c8-bf4a-7ae865f1d3a6",
+      "name": "Reply No Tasks"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, message: \"Could not process the dictation. Nothing printed.\", printed: [], failed: [] }) }}",
+        "options": {
+          "responseCode": 500
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        800,
+        160
+      ],
+      "id": "31b503a2-c97f-41c8-9b71-64de82ff3246",
+      "name": "Reply Agent Failed"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Any Tasks?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Agent Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Tickets": {
+      "main": [
+        [
+          {
+            "node": "Print Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Tasks?": {
+      "main": [
+        [
+          {
+            "node": "Split Out Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply No Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Print Ticket": {
+      "main": [
+        [
+          {
+            "node": "Summarize Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Results": {
+      "main": [
+        [
+          {
+            "node": "Reply Print Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "tags": []
+}
