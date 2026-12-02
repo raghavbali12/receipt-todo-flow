@@ -88,7 +88,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://host.docker.internal:8787/print",
+        "url": "http://REPLACE-WITH-SERVICE-HOST:8787/print",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json) }}",

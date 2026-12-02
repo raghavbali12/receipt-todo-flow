@@ -95,7 +95,7 @@ To set it up:
 1. In n8n, choose **Import from file** and select the JSON file.
 2. In the **Anthropic Chat Model** node, select your Anthropic credential.
 3. In the **Webhook** node, replace `REPLACE-WITH-A-RANDOM-PATH` with a long random string. The node has no authentication, so anyone who has the URL can print and use your API credits. Header authentication adds a check.
-4. If n8n does not run in Docker, change the **Print Ticket** URL from `host.docker.internal` to `127.0.0.1`.
+4. In the **Print Ticket** node, replace `REPLACE-WITH-SERVICE-HOST` with the address the print service listens on. This is the `HOST` value in your `.env`, such as your Tailscale IP or hostname. If you left `HOST` at the default `127.0.0.1`, use `127.0.0.1` when n8n runs directly on the Mac, or `host.docker.internal` when it runs in Docker.
 5. Activate the workflow, then send your voice shortcut's request, a `POST` with `{"text": "<transcript>"}`, to the production webhook URL.
 
 The system prompt in the **AI Agent** node is a copy of [`prompts/voice-to-ticket.txt`](prompts/voice-to-ticket.txt). When you change one, change the other.
