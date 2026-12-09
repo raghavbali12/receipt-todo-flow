@@ -2,7 +2,7 @@
 
 A small local web service that prints to-do items as paper tickets on a DFR0503 USB thermal printer. Send a task over HTTP and get one ticket.
 
-Each ticket shows a masthead, a ticket number (such as `#RB-12`), the priority, the title, optional details, and the date and time it was printed.
+Each ticket shows a masthead, a ticket number (such as `#RB-12`), the priority, the effort size, the title, optional details, and the date and time it was printed.
 
 ## Requirements
 
@@ -35,13 +35,14 @@ The service listens on `127.0.0.1:8787`. Set `HOST` or `PORT` to change this.
 |---|---|---|---|
 | `title` | yes | 1–100 characters | The task |
 | `priority` | yes | `low`, `medium` or `high` | Printed under the ticket number; any letter case |
+| `effort` | no | `XS`, `S`, `M`, `L` or `XL` | Printed under the priority; any letter case |
 | `details` | no | 600 characters | Extra notes; line breaks are kept |
 | `ticket` | no | 16 characters | Use this number instead of the automatic one |
 
 ```bash
 curl -X POST http://127.0.0.1:8787/print \
   -H 'Content-Type: application/json' \
-  -d '{"title": "Buy milk", "details": "2% if they have it", "priority": "high"}'
+  -d '{"title": "Buy milk", "details": "2% if they have it", "priority": "high", "effort": "S"}'
 ```
 
 Response:
@@ -63,7 +64,7 @@ curl http://127.0.0.1:8787/tickets/12
 ```
 
 ```json
-[{"ticket": "RB-12", "printed_at": "2026-12-01T09:30:12", "title": "Buy milk", "details": "2% if they have it", "priority": "high"}]
+[{"ticket": "RB-12", "printed_at": "2026-12-01T09:30:12", "title": "Buy milk", "details": "2% if they have it", "priority": "high", "effort": "S"}]
 ```
 
 ### `GET /tickets`

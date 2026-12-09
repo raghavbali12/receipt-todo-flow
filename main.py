@@ -32,11 +32,17 @@ class Ticket(BaseModel):
     details: str | None = Field(default=None, max_length=600)
     ticket: str | None = Field(default=None, max_length=16, description="Override the auto number, e.g. RB-99")
     priority: Literal["low", "medium", "high"]
+    effort: Literal["XS", "S", "M", "L", "XL"] | None = None
 
     @field_validator("priority", mode="before")
     @classmethod
     def _lowercase_priority(cls, v):
         return v.lower() if isinstance(v, str) else v
+
+    @field_validator("effort", mode="before")
+    @classmethod
+    def _uppercase_effort(cls, v):
+        return v.upper() if isinstance(v, str) else v
 
 
 def _peek_next() -> int:
@@ -59,6 +65,7 @@ def _append_log(t: Ticket, number: str, when: datetime) -> None:
         "title": t.title,
         "details": t.details,
         "priority": t.priority,
+        "effort": t.effort,
     }
     with LOG_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -108,6 +115,8 @@ def _render(p: Usb, t: Ticket, number: str, when: datetime) -> None:
     p.text(f"#{number}\n")
     p.set(align="center", bold=True, normal_textsize=True)
     p.text(f"PRIORITY: {t.priority.upper()}\n")
+    if t.effort:
+        p.text(f"EFFORT: {t.effort}\n")
     p.set(align="left", bold=False, normal_textsize=True)
     p.text(thin + "\n")
 

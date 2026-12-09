@@ -26,9 +26,14 @@ Rules:
    "important"); "low" if they signal it can wait ("no rush", "whenever",
    "someday"); otherwise "medium". If items in one ticket differ, use the
    highest and note which item it applies to in "details".
-8. Plain ASCII only: no emoji, no markdown formatting, no smart quotes (the
+8. "effort": a T-shirt size for the time the speaker will actively spend on
+   the whole ticket, not counting time spent waiting or work done by others.
+   "XS" under 15 minutes; "S" 15 minutes to 1 hour; "M" 1 to 4 hours; "L"
+   about a full day; "XL" more than a day. If the speaker states a size, use
+   it; otherwise estimate the typical case. Booking an appointment is "XS".
+9. Plain ASCII only: no emoji, no markdown formatting, no smart quotes (the
    printer may not render them). Line breaks and "- " list lines are allowed.
-9. Output only JSON matching the schema. No commentary.
+10. Output only JSON matching the schema. No commentary.
 
 Examples (ticket contents only):
 
@@ -37,6 +42,7 @@ Examples (ticket contents only):
    title: "Buy groceries"
    details: "- Oat milk\n- Eggs\n- 2 lemons"
    priority: "medium"
+   effort: "S"
 
 "for the trip I gotta pack, charge the camera, and print the boarding
 passes by Thursday, no, Friday"
@@ -44,8 +50,9 @@ passes by Thursday, no, Friday"
    title: "Prepare for trip"
    details: "- Pack\n- Charge camera\n- Print boarding passes by Friday"
    priority: "medium"
+   effort: "M"
 
 "call the dentist, and also the car needs an oil change, no rush on that"
 -> 2 tickets
-   title: "Call dentist", details: "", priority: "medium"
-   title: "Get car oil change", details: "", priority: "low"
+   title: "Call dentist", details: "", priority: "medium", effort: "XS"
+   title: "Get car oil change", details: "", priority: "low", effort: "S"
