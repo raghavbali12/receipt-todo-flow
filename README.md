@@ -1,8 +1,43 @@
 # Receipt To-Do Flow
 
-A small local web service that prints to-do items as paper tickets on a DFR0503 USB thermal printer. Send a task over HTTP and get one ticket.
+Say a to-do out loud and get it as a paper ticket on a small thermal printer.
 
-Each ticket shows a masthead, a ticket number (such as `#RB-12`), the priority, the effort size, the title, optional details, and the date and time it was printed.
+A voice note from an iPhone Shortcut or a Pebble Index 01 ring goes to an n8n workflow. A Claude agent turns the messy transcript into structured tickets, and a small FastAPI service prints each one on a USB receipt printer. It runs on my Mac mini at home.
+
+<!-- TODO demo: add a short GIF or video of a dictation turning into a printed ticket, e.g. docs/demo.gif, then uncomment:
+![A dictated to-do printing as a ticket](docs/demo.gif)
+-->
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["iPhone Shortcut<br/>or Pebble Index 01 ring"] -- "POST transcript" --> B["n8n webhook"]
+    B --> C["AI Agent<br/>Claude + structured output"]
+    C -- "tickets[]" --> D["Split Out Tickets"]
+    D -- "POST /print, one per ticket" --> E["Print service<br/>FastAPI on macOS"]
+    E -- "ESC/POS over USB" --> F["DFR0503<br/>thermal printer"]
+    E --> G[("ticket_log.jsonl")]
+    E -- "result per ticket" --> H["Summarize results"] --> I["Webhook reply<br/>Printed 2 of 2 ticket(s)"]
+```
+
+1. **Capture.** A voice shortcut or a double-press-and-hold on the ring sends the raw speech-to-text transcript to an n8n webhook, as `{"text": ...}` or `{"transcription": ...}`.
+2. **Understand.** An n8n AI Agent node calls Claude with the prompt in [`prompts/voice-to-ticket.txt`](prompts/voice-to-ticket.txt). A Structured Output Parser holds the reply to a JSON schema: a list of tickets, each with a title, details, priority and a T-shirt effort size.
+3. **Print.** Each ticket is posted to the print service, which renders it with `python-escpos` and sends it to the printer over USB.
+4. **Report back.** The workflow counts what printed and replies to the caller, such as "Printed 2 of 2 ticket(s)", and names any ticket that failed.
+
+## Design choices
+
+- **One ticket per goal.** The prompt groups the steps of one errand into a single ticket ("Buy groceries" with a list) and only splits unrelated goals. Self-corrections like "Thursday, no, Friday" keep the final version, and the model is told never to invent details.
+- **Schema-checked output.** The agent's reply goes through a JSON schema before anything prints, and the service validates it again with Pydantic. If the agent fails, the workflow returns an error instead of printing garbage.
+- **Fits the paper.** The prompt keeps titles to 32 characters, one printed line, and asks for plain ASCII because the printer can't render emoji or smart quotes.
+- **Safe ticket numbers.** A lock allows one print job at a time. The counter only advances after a successful print and is saved with an atomic file swap, so a printer error never uses up a number.
+- **Printed tickets are searchable.** Each print is appended to a JSON Lines log, which the `GET /tickets` endpoints read. A failed log write never turns a printed ticket into an error.
+- **Local by default.** The service binds to `127.0.0.1` unless you change it in `.env`. The webhook path and the Anthropic credential stay in n8n, and the workflow file here is a template with placeholders.
+
+## Tech stack
+
+Python, FastAPI, Pydantic, python-escpos and PyUSB for the service; n8n with its LangChain AI Agent node and Claude for the voice pipeline; launchd to keep it running on macOS.
 
 ## Requirements
 
@@ -25,7 +60,7 @@ python3 -m venv .venv
 ./run.sh
 ```
 
-The service listens on `127.0.0.1:8787`. Set `HOST` or `PORT` to change this.
+The service listens on `127.0.0.1:8787`. To change this or any other setting, copy [`.env.example`](.env.example) to `.env` and edit it. `run.sh` loads it at start.
 
 ## API
 
@@ -97,7 +132,7 @@ To set it up:
 2. In the **Anthropic Chat Model** node, select your Anthropic credential.
 3. In the **Webhook** node, replace `REPLACE-WITH-A-RANDOM-PATH` with a long random string. The node has no authentication, so anyone who has the URL can print and use your API credits. Header authentication adds a check.
 4. In the **Print Ticket** node, replace `REPLACE-WITH-SERVICE-HOST` with the address the print service listens on. This is the `HOST` value in your `.env`, such as your Tailscale IP or hostname. If you left `HOST` at the default `127.0.0.1`, use `127.0.0.1` when n8n runs directly on the Mac, or `host.docker.internal` when it runs in Docker.
-5. Activate the workflow, then send your voice shortcut's request, a `POST` with `{"text": "<transcript>"}`, to the production webhook URL.
+5. Activate the workflow, then send your voice shortcut's request, a `POST` with `{"text": "<transcript>"}`, to the production webhook URL. The workflow also accepts `{"transcription": "<transcript>"}`, the shape the Pebble Index 01 ring's webhook sends.
 
 The system prompt in the **AI Agent** node is a copy of [`prompts/voice-to-ticket.txt`](prompts/voice-to-ticket.txt). When you change one, change the other.
 
@@ -139,3 +174,7 @@ Logs are written to `/tmp/receipt-todo-flow.log`.
 ## Security
 
 The API has no authentication. It is only reachable from your own machine by default. If you set `HOST=0.0.0.0`, anyone on your network can print to it.
+
+## License
+
+<!-- TODO: pick a license, e.g. MIT, and add a LICENSE file. -->
