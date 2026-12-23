@@ -177,4 +177,4 @@ The API has no authentication. It is only reachable from your own machine by def
 
 ## License
 
-<!-- TODO: pick a license, e.g. MIT, and add a LICENSE file. -->
+[MIT](LICENSE)
