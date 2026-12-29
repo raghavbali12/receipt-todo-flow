@@ -22,7 +22,7 @@ flowchart LR
 ```
 
 1. **Capture.** A voice shortcut or a double-press-and-hold on the ring sends the raw speech-to-text transcript to an n8n webhook, as `{"text": ...}` or `{"transcription": ...}`.
-2. **Understand.** An n8n AI Agent node calls Claude with the prompt in [`prompts/voice-to-ticket.txt`](prompts/voice-to-ticket.txt). A Structured Output Parser holds the reply to a JSON schema: a list of tickets, each with a title, details, priority and a T-shirt effort size.
+2. **Understand.** An n8n AI Agent node calls Claude with the system prompt stored in [the workflow](n8n/receipt-todo-agent.json). A Structured Output Parser holds the reply to a JSON schema: a list of tickets, each with a title, details, priority and a T-shirt effort size.
 3. **Print.** Each ticket is posted to the print service, which renders it with `python-escpos` and sends it to the printer over USB.
 4. **Report back.** The workflow counts what printed and replies to the caller, such as "Printed 2 of 2 ticket(s)", and names any ticket that failed.
 
@@ -114,15 +114,9 @@ Returns the service status and the next ticket number. It does not check the pri
 {"status": "ok", "next_ticket": "RB-2"}
 ```
 
-## Voice agent prompt
-
-[`prompts/voice-to-ticket.txt`](prompts/voice-to-ticket.txt) is the system prompt for the AI agent that turns dictated voice notes into tickets. The agent runs outside this service, which does not read the file. After editing it, copy the new text into your voice workflow.
-
-The prompt limits `details` to 600 characters, the same as `POST /print`. If your workflow's JSON schema sets its own limit, make it match.
-
 ## n8n workflow
 
-[`n8n/receipt-todo-agent.json`](n8n/receipt-todo-agent.json) is the workflow that connects the voice shortcut to this service. A webhook receives the transcript, an AI agent turns it into tickets using the prompt above, and each ticket is posted to `POST /print`. The workflow replies with how many tickets printed.
+[`n8n/receipt-todo-agent.json`](n8n/receipt-todo-agent.json) is the workflow that connects the voice shortcut to this service. A webhook receives the transcript, an AI agent turns it into tickets, and each ticket is posted to `POST /print`. The workflow replies with how many tickets printed.
 
 The file is a template. It leaves out the webhook path, credentials and instance IDs from the original export.
 
@@ -134,7 +128,7 @@ To set it up:
 4. In the **Print Ticket** node, replace `REPLACE-WITH-SERVICE-HOST` with the address the print service listens on. This is the `HOST` value in your `.env`, such as your Tailscale IP or hostname. If you left `HOST` at the default `127.0.0.1`, use `127.0.0.1` when n8n runs directly on the Mac, or `host.docker.internal` when it runs in Docker.
 5. Activate the workflow, then send your voice shortcut's request, a `POST` with `{"text": "<transcript>"}`, to the production webhook URL. The workflow also accepts `{"transcription": "<transcript>"}`, the shape the Pebble Index 01 ring's webhook sends.
 
-The system prompt in the **AI Agent** node is a copy of [`prompts/voice-to-ticket.txt`](prompts/voice-to-ticket.txt). When you change one, change the other.
+To change how notes become tickets, edit the system prompt in the **AI Agent** node. The prompt limits `details` to 600 characters, the same as `POST /print`. If the workflow's JSON schema sets its own limit, make it match.
 
 ## Configuration
 
