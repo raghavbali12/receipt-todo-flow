@@ -2,11 +2,20 @@
 
 Say a to-do out loud and get it as a paper ticket on a small thermal printer.
 
-A voice note from an iPhone Shortcut or a Pebble Index 01 ring goes to an n8n workflow. A Claude agent turns the messy transcript into structured tickets, and a small FastAPI service prints each one on a USB receipt printer. It runs on my Mac mini at home.
+An audio transcription goes to an n8n workflow. A Claude agent turns the messy transcript into structured tickets, and a small FastAPI service prints each one on a USB receipt printer.
 
-<!-- TODO demo: add a short GIF or video of a dictation turning into a printed ticket, e.g. docs/demo.gif, then uncomment:
+I was inspired by task-tracking that I use at work through [Jira](https://www.atlassian.com/software/jira). I find it easier to have a unit of work that I can track the status of and making it a physical system takes away the dependence on screens and other distractions.
+I also wanted to make it as easy as possible to capture tasks, so that there were less barriers to using the system. The idea is to turn messey, unstructured thoughts into actionable to-do tasks.
+
+## Demo
+
+Dictated text:
+
+```
+I need to go and schedule my dentist appointment I should probably do it next week maybe starting Monday I should call them and see if this is they have any opportunities or any openings for that point this is pretty high priority I'm having some tooth pain so I definitely need to make sure I get it done as soon as possible.
+```
+
 ![A dictated to-do printing as a ticket](docs/demo.gif)
--->
 
 ## How it works
 
@@ -18,10 +27,11 @@ flowchart LR
     D -- "POST /print, one per ticket" --> E["Print service<br/>FastAPI on macOS"]
     E -- "ESC/POS over USB" --> F["DFR0503<br/>thermal printer"]
     E --> G[("ticket_log.jsonl")]
+    E <--> H2[("ticket_counter.json")]
     E -- "result per ticket" --> H["Summarize results"] --> I["Webhook reply<br/>Printed 2 of 2 ticket(s)"]
 ```
 
-1. **Capture.** A voice shortcut or a double-press-and-hold on the ring sends the raw speech-to-text transcript to an n8n webhook, as `{"text": ...}` or `{"transcription": ...}`.
+1. **Capture.** Any source can send the raw speech-to-text transcript to an n8n webhook, as `{"text": ...}` or `{"transcription": ...}`.
 2. **Understand.** An n8n AI Agent node calls Claude with the system prompt stored in [the workflow](n8n/receipt-todo-agent.json). A Structured Output Parser holds the reply to a JSON schema: a list of tickets, each with a title, details, priority and a T-shirt effort size.
 3. **Print.** Each ticket is posted to the print service, which renders it with `python-escpos` and sends it to the printer over USB.
 4. **Report back.** The workflow counts what printed and replies to the caller, such as "Printed 2 of 2 ticket(s)", and names any ticket that failed.
@@ -44,7 +54,7 @@ Python, FastAPI, Pydantic, python-escpos and PyUSB for the service; n8n with its
 - macOS (the run script and launch agent assume it)
 - Python 3.10 or newer
 - [Homebrew](https://brew.sh) and `libusb`
-- A DFR0503 thermal printer connected over USB
+- A [DFR0503 thermal printer](https://www.dfrobot.com/product-1799.html) connected over USB
 
 ## Setup
 
@@ -66,13 +76,13 @@ The service listens on `127.0.0.1:8787`. To change this or any other setting, co
 
 ### `POST /print`
 
-| Field | Required | Limit | Description |
-|---|---|---|---|
-| `title` | yes | 1–100 characters | The task |
-| `priority` | yes | `low`, `medium` or `high` | Printed under the ticket number; any letter case |
-| `effort` | no | `XS`, `S`, `M`, `L` or `XL` | Printed under the priority; any letter case |
-| `details` | no | 600 characters | Extra notes; line breaks are kept |
-| `ticket` | no | 16 characters | Use this number instead of the automatic one |
+| Field      | Required | Limit                       | Description                                      |
+| ---------- | -------- | --------------------------- | ------------------------------------------------ |
+| `title`    | yes      | 1–100 characters            | The task                                         |
+| `priority` | yes      | `low`, `medium` or `high`   | Printed under the ticket number; any letter case |
+| `effort`   | no       | `XS`, `S`, `M`, `L` or `XL` | Printed under the priority; any letter case      |
+| `details`  | no       | 600 characters              | Extra notes; line breaks are kept                |
+| `ticket`   | no       | 16 characters               | Use this number instead of the automatic one     |
 
 ```bash
 curl -X POST http://127.0.0.1:8787/print \
@@ -83,7 +93,7 @@ curl -X POST http://127.0.0.1:8787/print \
 Response:
 
 ```json
-{"printed": true, "ticket": "RB-1"}
+{ "printed": true, "ticket": "RB-1" }
 ```
 
 A printer error returns HTTP 503. The automatic number advances only after a successful print without a `ticket` override.
@@ -99,7 +109,16 @@ curl http://127.0.0.1:8787/tickets/12
 ```
 
 ```json
-[{"ticket": "RB-12", "printed_at": "2026-12-01T09:30:12", "title": "Buy milk", "details": "2% if they have it", "priority": "high", "effort": "S"}]
+[
+  {
+    "ticket": "RB-12",
+    "printed_at": "2026-12-01T09:30:12",
+    "title": "Buy milk",
+    "details": "2% if they have it",
+    "priority": "high",
+    "effort": "S"
+  }
+]
 ```
 
 ### `GET /tickets`
@@ -111,7 +130,7 @@ Returns the most recently printed tickets, newest first. Use `?limit=` to set ho
 Returns the service status and the next ticket number. It does not check the printer.
 
 ```json
-{"status": "ok", "next_ticket": "RB-2"}
+{ "status": "ok", "next_ticket": "RB-2" }
 ```
 
 ## n8n workflow
@@ -126,7 +145,7 @@ To set it up:
 2. In the **Anthropic Chat Model** node, select your Anthropic credential.
 3. In the **Webhook** node, replace `REPLACE-WITH-A-RANDOM-PATH` with a long random string. The node has no authentication, so anyone who has the URL can print and use your API credits. Header authentication adds a check.
 4. In the **Print Ticket** node, replace `REPLACE-WITH-SERVICE-HOST` with the address the print service listens on. This is the `HOST` value in your `.env`, such as your Tailscale IP or hostname. If you left `HOST` at the default `127.0.0.1`, use `127.0.0.1` when n8n runs directly on the Mac, or `host.docker.internal` when it runs in Docker.
-5. Activate the workflow, then send your voice shortcut's request, a `POST` with `{"text": "<transcript>"}`, to the production webhook URL. The workflow also accepts `{"transcription": "<transcript>"}`, the shape the Pebble Index 01 ring's webhook sends.
+5. Activate the workflow, then send your voice shortcut's request, a `POST` with `{"text": "<transcript>"}`, to the production webhook URL. The workflow also accepts `{"transcription": "<transcript>"}`.
 
 To change how notes become tickets, edit the system prompt in the **AI Agent** node. The prompt limits `details` to 600 characters, the same as `POST /print`. If the workflow's JSON schema sets its own limit, make it match.
 
@@ -134,16 +153,16 @@ To change how notes become tickets, edit the system prompt in the **AI Agent** n
 
 Set these environment variables to override the defaults.
 
-| Variable | Default | Description |
-|---|---|---|
-| `PRINTER_VENDOR_ID` | `0x0525` | USB vendor ID |
-| `PRINTER_PRODUCT_ID` | `0xA4A7` | USB product ID |
-| `PRINTER_IN_EP` | `0x81` | USB IN endpoint |
-| `PRINTER_OUT_EP` | `0x02` | USB OUT endpoint |
-| `TICKET_PREFIX` | `RB` | Prefix for ticket numbers |
-| `TICKET_MASTHEAD` | `TO-DO TICKET` | Heading, cut off after 16 characters |
+| Variable              | Default                                     | Description                            |
+| --------------------- | ------------------------------------------- | -------------------------------------- |
+| `PRINTER_VENDOR_ID`   | `0x0525`                                    | USB vendor ID                          |
+| `PRINTER_PRODUCT_ID`  | `0xA4A7`                                    | USB product ID                         |
+| `PRINTER_IN_EP`       | `0x81`                                      | USB IN endpoint                        |
+| `PRINTER_OUT_EP`      | `0x02`                                      | USB OUT endpoint                       |
+| `TICKET_PREFIX`       | `RB`                                        | Prefix for ticket numbers              |
+| `TICKET_MASTHEAD`     | `TO-DO TICKET`                              | Heading, cut off after 16 characters   |
 | `TICKET_COUNTER_FILE` | `ticket_counter.json` in the project folder | Where the last ticket number is stored |
-| `TICKET_LOG_FILE` | `ticket_log.jsonl` in the project folder | Where printed tickets are recorded |
+| `TICKET_LOG_FILE`     | `ticket_log.jsonl` in the project folder    | Where printed tickets are recorded     |
 
 ## Start at login
 
@@ -168,6 +187,23 @@ Logs are written to `/tmp/receipt-todo-flow.log`.
 ## Security
 
 The API has no authentication. It is only reachable from your own machine by default. If you set `HOST=0.0.0.0`, anyone on your network can print to it.
+
+## Networking
+
+The print service and n8n both run on an M4 Mac mini that is part of a Tailscale network (tailnet). Any device on the tailnet that your access rules allow can call the n8n webhook, using the Mac's Tailscale IP or its MagicDNS name.
+
+## Integration use cases
+
+I utilize this flow to create a real-world kanban board to track various tasks I need to do:
+
+<img src="docs/Kanban_board.jpg" alt="A physical kanban task-tracking board" width="500">
+
+To print tickets, I use two methods of ingestion:
+
+1. iPhone Shortcut
+2. [Pebble Index 01](https://repebble.com/index) webhook
+
+For both of these cases, I simply speak whats on my mind as a stream of consciousness, and the workflow parses them for action items and prints tickets for them. I then take these tickets and put them on my kanban board with different color push pins for priority (red: high, yellow: medium, blue: low).
 
 ## License
 
